@@ -264,7 +264,7 @@ button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;b
     appId: "1:754181866440:web:56177a65dd63ddb18536fd",
     measurementId: "G-LDT9HKZ1KC",
     // Ambil URL ini dari Firebase Console > Realtime Database > Data.
-    databaseURL: "ISI_DATABASE_URL_DARI_FIREBASE"
+    databaseURL: "https://ajukan-fitur-default-rtdb.firebaseio.com"
   };
 
   const app = initializeApp(firebaseConfig);
@@ -345,6 +345,7 @@ button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;b
       await set(newSuggestionRef, suggestionData);
 
       // Telegram dipanggil lewat endpoint server-side; token bot tidak pernah dikirim ke browser.
+      let telegramSent = true;
       try {
         const attachmentUrl = lampiran ? await getDownloadURL(ref(storage, lampiran.path)) : null;
         const notify = await fetch('/api/telegram', {
@@ -356,16 +357,21 @@ button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;b
             file: lampiran ? { name: lampiran.name, size: lampiran.size, url: attachmentUrl } : null
           })
         });
-        if (!notify.ok) throw new Error('Telegram notification failed');
+        if (!notify.ok) {
+          const result = await notify.json().catch(() => ({}));
+          throw new Error(result.error || 'Telegram notification failed');
+        }
       } catch (notifyError) {
+        telegramSent = false;
         console.error('Notifikasi Telegram gagal:', notifyError);
-        showToast('Pengajuan tersimpan, tetapi notifikasi Telegram gagal.', true);
       }
       bar.style.width = '100%';
       form.reset();
       fileNameEl.textContent = 'Belum ada file dipilih';
       fileNameEl.style.color = 'var(--muted)';
-      showToast('Pengajuan berhasil dikirim!');
+      showToast(telegramSent
+        ? 'Pengajuan berhasil dikirim!'
+        : 'Pengajuan tersimpan, tetapi notifikasi Telegram gagal. Periksa pengaturan Telegram.', !telegramSent);
     } catch (err) {
       console.error(err);
       if (uploadedStoragePath) {
