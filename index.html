@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Ajukan Fitur — Nailong Digital</title>
+<title>NAILONG DIGITAL — AJUKAN FITUR V2.00.0</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
 <style>
   :root{
@@ -216,7 +216,7 @@ button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;b
 
 <div class="header">
   <div class="logo">NAILONG DIGITAL</div>
-  <p><i class="fa-solid fa-lightbulb"></i> Ajukan Fitur / Kasih Saran</p>
+  <p><i class="fa-solid fa-lightbulb"></i> AJUKAN FITUR V2.00.0</p>
 </div>
 
 <div class="card">
@@ -264,8 +264,52 @@ button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;b
     appId: "1:754181866440:web:56177a65dd63ddb18536fd",
     measurementId: "G-LDT9HKZ1KC",
     // Ambil URL ini dari Firebase Console > Realtime Database > Data.
-    databaseURL: "https://ajukan-fitur-default-rtdb.firebaseio.com"
+    databaseURL: "ISI_DATABASE_URL_DARI_FIREBASE"
   };
+
+  // KONFIGURASI TELEGRAM V2.00.0
+  // Isi token bot BARU dari BotFather. Jangan gunakan token lama yang pernah dibagikan.
+  // Catatan: metode browser langsung membuat token terlihat di source website publik.
+  const TELEGRAM_BOT_TOKEN = "ISI_TOKEN_BOT_BARU_DI_SINI";
+  const TELEGRAM_CHAT_ID = "8775660112";
+
+  async function kirimTelegram({ nama, fitur, deskripsi, file }) {
+    if (!TELEGRAM_BOT_TOKEN || TELEGRAM_BOT_TOKEN === "9024485649:AAF946dAgXhj1jW2WsU63RfUwcVES9sY6XA") {
+      throw new Error("Token bot Telegram belum diisi di index.html.");
+    }
+
+    const base = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}`;
+    const pesan = [
+      "PENGAJUAN FITUR — NAILONG DIGITAL",
+      "Versi: V2.00.0",
+      "",
+      `Nama: ${nama}`,
+      `Fitur: ${fitur}`,
+      `Deskripsi: ${deskripsi}`,
+      `Waktu: ${new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}`
+    ].join("\n");
+
+    let response;
+    if (file) {
+      const data = new FormData();
+      data.append("chat_id", TELEGRAM_CHAT_ID);
+      data.append("document", file, file.name);
+      data.append("caption", pesan.slice(0, 1000));
+      response = await fetch(`${base}/sendDocument`, { method: "POST", body: data });
+    } else {
+      response = await fetch(`${base}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text: pesan })
+      });
+    }
+
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.ok) {
+      throw new Error(result.description || `Telegram gagal (HTTP ${response.status}).`);
+    }
+    return result;
+  }
 
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
@@ -344,36 +388,27 @@ button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;b
       if (lampiran) suggestionData.file = lampiran;
       await set(newSuggestionRef, suggestionData);
 
-      // Telegram dipanggil lewat endpoint server-side; token bot tidak pernah dikirim ke browser.
-      let telegramSent = true;
-      let telegramErrorMessage = '';
+      // Notifikasi Telegram dikirim langsung dari browser seperti pola CUFFLI STORE.
+      // File dikirim langsung sebagai dokumen Telegram; Firebase tetap menyimpan lampiran.
+      let telegramSent = false;
+      let telegramError = "";
       try {
-        const attachmentUrl = lampiran ? await getDownloadURL(ref(storage, lampiran.path)) : null;
-        const notify = await fetch('/api/telegram', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            nama, fitur, deskripsi,
-            createdAt: new Date().toISOString(),
-            file: lampiran ? { name: lampiran.name, size: lampiran.size, url: attachmentUrl } : null
-          })
-        });
-        const notifyResult = await notify.json().catch(() => ({}));
-        if (!notify.ok || !notifyResult.ok) {
-          throw new Error(notifyResult.error || `Telegram API gagal (HTTP ${notify.status}).`);
-        }
+        await kirimTelegram({ nama, fitur, deskripsi, file });
+        telegramSent = true;
       } catch (notifyError) {
-        telegramSent = false;
-        telegramErrorMessage = notifyError.message || 'Kesalahan tidak diketahui';
         console.error('Notifikasi Telegram gagal:', notifyError);
+        telegramError = notifyError?.message || 'Pengiriman Telegram gagal.';
       }
+
       bar.style.width = '100%';
       form.reset();
       fileNameEl.textContent = 'Belum ada file dipilih';
       fileNameEl.style.color = 'var(--muted)';
-      showToast(telegramSent
-        ? 'Pengajuan berhasil dikirim ke tim NAILONG!'
-        : 'Pengajuan tersimpan, tetapi Telegram gagal: ' + telegramErrorMessage, !telegramSent);
+      if (telegramSent) {
+        showToast('Pengajuan berhasil dikirim ke Firebase dan Telegram!');
+      } else {
+        showToast('Pengajuan tersimpan, tetapi Telegram gagal: ' + telegramError, true);
+      }
     } catch (err) {
       console.error(err);
       if (uploadedStoragePath) {
@@ -384,7 +419,7 @@ button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;b
           console.warn('File sementara gagal dibersihkan:', cleanupError);
         }
       }
-      showToast('Gagal mengirim. Periksa URL Realtime Database, Authentication, Storage, dan Rules.', true);
+      showToast('Gagal menyimpan pengajuan. Periksa URL Realtime Database, Authentication, Storage, dan Rules.', true);
     } finally {
       btn.disabled = false;
       btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Kirim Saran';

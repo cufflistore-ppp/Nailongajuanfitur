@@ -1,0 +1,8 @@
+NAILONG DIGITAL — AJUKAN FITUR V2.00.0
+
+Buka index.html dan cari:
+const TELEGRAM_BOT_TOKEN = "ISI_TOKEN_BOT_BARU_DI_SINI";
+const TELEGRAM_CHAT_ID = "8775660112";
+
+Ganti hanya nilai TELEGRAM_BOT_TOKEN dengan token BOT BARU.
+Jangan kirim token ke siapa pun. Token metode browser langsung dapat dilihat di source website publik.
