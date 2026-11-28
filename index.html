@@ -346,6 +346,7 @@ button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;b
 
       // Telegram dipanggil lewat endpoint server-side; token bot tidak pernah dikirim ke browser.
       let telegramSent = true;
+      let telegramErrorMessage = '';
       try {
         const attachmentUrl = lampiran ? await getDownloadURL(ref(storage, lampiran.path)) : null;
         const notify = await fetch('/api/telegram', {
@@ -357,12 +358,13 @@ button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;b
             file: lampiran ? { name: lampiran.name, size: lampiran.size, url: attachmentUrl } : null
           })
         });
-        if (!notify.ok) {
-          const result = await notify.json().catch(() => ({}));
-          throw new Error(result.error || 'Telegram notification failed');
+        const notifyResult = await notify.json().catch(() => ({}));
+        if (!notify.ok || !notifyResult.ok) {
+          throw new Error(notifyResult.error || `Telegram API gagal (HTTP ${notify.status}).`);
         }
       } catch (notifyError) {
         telegramSent = false;
+        telegramErrorMessage = notifyError.message || 'Kesalahan tidak diketahui';
         console.error('Notifikasi Telegram gagal:', notifyError);
       }
       bar.style.width = '100%';
@@ -370,8 +372,8 @@ button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;b
       fileNameEl.textContent = 'Belum ada file dipilih';
       fileNameEl.style.color = 'var(--muted)';
       showToast(telegramSent
-        ? 'Pengajuan berhasil dikirim!'
-        : 'Pengajuan tersimpan, tetapi Telegram gagal. Buka Console untuk melihat penyebabnya.', !telegramSent);
+        ? 'Pengajuan berhasil dikirim ke tim NAILONG!'
+        : 'Pengajuan tersimpan, tetapi Telegram gagal: ' + telegramErrorMessage, !telegramSent);
     } catch (err) {
       console.error(err);
       if (uploadedStoragePath) {
