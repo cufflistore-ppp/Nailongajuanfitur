@@ -13,6 +13,13 @@ Pilih environment Production (tambahkan Preview/Development juga jika dipakai), 
 
 Penting: penerima harus membuka chat bot dan mengirim `/start`. Bot tidak bisa memulai percakapan pribadi sendiri.
 
+### Cara mengetahui Chat ID tujuan
+1. Buka bot Telegram yang kamu buat, lalu tekan Start atau kirim `/start`.
+2. Di browser, buka `https://api.telegram.org/botTOKEN_BARU/getUpdates` dengan mengganti `TOKEN_BARU` memakai token bot kamu (jangan kirim URL/token itu ke orang lain).
+3. Cari bagian `message` → `chat` → `id`. Angka itulah nilai `TELEGRAM_CHAT_ID`.
+4. Jika `result` kosong, kirim pesan `/start` lagi ke bot lalu muat ulang URL tersebut.
+5. Untuk grup, tambahkan bot ke grup, kirim pesan di grup, lalu ambil `chat.id` dari hasil getUpdates. Chat ID grup biasanya bernilai negatif.
+
 ## 2. Firebase Authentication
 
 Firebase Console → Authentication → Sign-in method → aktifkan **Anonymous**.

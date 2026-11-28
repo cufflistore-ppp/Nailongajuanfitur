@@ -371,7 +371,7 @@ button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;b
       fileNameEl.style.color = 'var(--muted)';
       showToast(telegramSent
         ? 'Pengajuan berhasil dikirim!'
-        : 'Pengajuan tersimpan, tetapi notifikasi Telegram gagal. Periksa pengaturan Telegram.', !telegramSent);
+        : 'Pengajuan tersimpan, tetapi Telegram gagal. Buka Console untuk melihat penyebabnya.', !telegramSent);
     } catch (err) {
       console.error(err);
       if (uploadedStoragePath) {
