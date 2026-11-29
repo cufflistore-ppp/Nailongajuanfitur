@@ -1,23 +1,27 @@
 # NAILONG DIGITAL — AJUKAN FITUR V2.00.0
 
-Website pengajuan fitur NAILONG DIGITAL. Pengajuan tetap disimpan ke Firebase Realtime Database dan lampiran diunggah ke Firebase Storage. Notifikasi Telegram dikirim langsung dari browser mengikuti pola pengiriman CUFFLI STORE.
+## Fitur
+- Pengajuan disimpan ke Firebase Realtime Database.
+- Lampiran (maksimal 40 MB) diunggah ke Firebase Storage.
+- Setelah upload berhasil, URL file ditampilkan di halaman dan bisa dibuka/disalin.
+- Notifikasi Telegram dikirim dari Vercel Function (token tidak diletakkan di HTML).
+- Jika Telegram gagal, halaman menampilkan alasan error; tidak menampilkan sukses palsu.
+- Ikon antarmuka menggunakan Font Awesome (`fa-solid fa-...`), bukan emoji.
 
-## Konfigurasi Telegram
-1. Buat token bot BARU melalui @BotFather. Jangan gunakan token yang pernah dibagikan atau terekspos.
-2. Buka `index.html`, cari bagian `KONFIGURASI TELEGRAM V2.00.0`.
-3. Ganti `ISI_TOKEN_BOT_BARU_DI_SINI` dengan token baru.
-4. Chat ID sudah diatur ke `8775660112`.
-5. Buka chat bot Telegram dan kirim `/start`.
-6. Upload ulang isi folder ini ke project Vercel yang sama lalu deploy.
+## Wajib sebelum deploy
+1. Di `index.html`, isi `databaseURL` dengan URL persis dari Firebase Console > Realtime Database > Data. ZIP sumber belum memiliki URL ini; jangan menebak URL.
+2. Firebase Console > Authentication > Sign-in method: aktifkan Anonymous.
+3. Buat/aktifkan Realtime Database dan Storage.
+4. Terapkan `database.rules.json` ke Realtime Database Rules.
+5. Terapkan `storage.rules.txt` ke Firebase Storage Rules.
+6. Di Vercel > Project Settings > Environment Variables, buat:
+   - `TELEGRAM_BOT_TOKEN` = token BOT BARU dari BotFather
+   - `TELEGRAM_CHAT_ID` = `8775660112`
+7. Pastikan pengguna sudah membuka bot dan mengirim `/start`.
+8. Upload ISI folder `Nailongajuanfitur-main` ke root project Vercel, lalu deploy Production.
 
-PENTING: metode browser langsung ini mengikuti pola CUFFLI STORE, tetapi token bot akan terlihat oleh siapa pun yang membuka source website. Untuk keamanan, gunakan bot khusus dengan izin terbatas dan rotasi token jika bocor. Jangan pernah memakai token utama/pribadi.
+## Tes endpoint
+Buka `https://DOMAIN-KAMU/api/telegram` dengan browser GET. Hasil `405 Method not allowed` berarti endpoint ditemukan (karena endpoint hanya menerima POST). Hasil 404 berarti file `api/telegram.js` belum berada di root deployment atau belum ter-deploy.
 
-## Firebase
-Konfigurasi Firebase di `index.html` dipertahankan dari ZIP sumber. Pastikan `databaseURL` di `firebaseConfig` sudah diisi dengan URL Realtime Database yang benar dari Firebase Console. Anonymous Authentication, Realtime Database, dan Storage harus aktif serta rules mengizinkan pengguna anonim yang terautentikasi mengirim pengajuan dan mengunggah lampiran.
-
-## Deploy Vercel
-Upload ISI folder `Nailongajuanfitur-main` ke project Vercel yang sama (jangan upload folder pembungkus). `index.html` harus berada di root project.
-
-
-## Ikon
-Ikon pada antarmuka menggunakan Font Awesome (`fa-solid` / `fa-...`), bukan emoji. Notifikasi Telegram berupa teks biasa tanpa emoji karena Telegram tidak merender kelas ikon Font Awesome.
+## Keamanan
+Jangan pernah menaruh token Telegram di `index.html`. Token lama yang pernah dibagikan harus di-revoke melalui @BotFather dan diganti token baru.

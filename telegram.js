@@ -1,65 +1,71 @@
 export default async function handler(req, res) {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    return res.status(405).json({ ok: false, error: "Method not allowed" });
+  }
 
-  // Safe browser test: confirms that Vercel actually deployed this function.
-  // Never return token/chat ID values.
-  if (req.method === 'GET') {
-    return res.status(200).json({
-      ok: true,
-      endpoint: 'NAILONG Telegram API',
-      method: 'POST',
-      tokenConfigured: Boolean(token),
-      chatIdConfigured: Boolean(chatId)
-    });
-  }
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', 'GET, POST');
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
-  if (!token) return res.status(500).json({ error: 'TELEGRAM_BOT_TOKEN belum diisi di Vercel Production.' });
-  if (!chatId) return res.status(500).json({ error: 'TELEGRAM_CHAT_ID belum diisi di Vercel Production.' });
+  const token = process.env.TELEGRAM_BOT_TOKEN;9024485649:AAF946dAgXhj1jW2WsU63RfUwcVES9sY6XA
+  const chatId = process.env.TELEGRAM_CHAT_ID || "8775660112";
+  if (!token) return res.status(500).json({ ok: false, error: "TELEGRAM_BOT_TOKEN belum diatur di Vercel." });
 
   const { nama, fitur, deskripsi, createdAt, file } = req.body || {};
-  if (![nama, fitur, deskripsi].every(v => typeof v === 'string' && v.trim())) {
-    return res.status(400).json({ error: 'Data pengajuan tidak lengkap.' });
+  if (![nama, fitur, deskripsi].every(v => typeof v === "string" && v.trim())) {
+    return res.status(400).json({ ok: false, error: "Data pengajuan tidak lengkap." });
   }
 
-  const messageText = [
-    '💡 PENGAJUAN FITUR — NAILONG DIGITAL', '',
-    `👤 Nama: ${nama.trim().slice(0, 200)}`,
-    `✨ Fitur: ${fitur.trim().slice(0, 300)}`,
-    `📝 Deskripsi: ${deskripsi.trim().slice(0, 3500)}`,
-    `🕒 Waktu: ${String(createdAt || new Date().toISOString()).slice(0, 80)}`
-  ].join('\n');
-  const apiUrl = `https://api.telegram.org/bot${token}`;
+  const safe = (value, max) => String(value || "").trim().slice(0, max);
+  const message = [
+    "PENGAJUAN FITUR — NAILONG DIGITAL",
+    "Versi: V2.00.0",
+    "",
+    `Nama: ${safe(nama, 150)}`,
+    `Fitur: ${safe(fitur, 250)}`,
+    `Deskripsi: ${safe(deskripsi, 3000)}`,
+    `Waktu: ${safe(createdAt || new Date().toISOString(), 80)}`
+  ].join("\n");
 
+  const api = `https://api.telegram.org/bot${token}`;
   try {
-    const messageResponse = await fetch(`${apiUrl}/sendMessage`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text: messageText })
+    const msgResponse = await fetch(`${api}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text: message, disable_web_page_preview: true })
     });
-    const messageResult = await messageResponse.json().catch(() => ({}));
-    if (!messageResponse.ok || !messageResult.ok) {
-      console.error('Telegram sendMessage failed:', messageResult.description || messageResponse.status);
-      return res.status(502).json({ error: `Telegram menolak pesan: ${messageResult.description || `HTTP ${messageResponse.status}`}` });
+    const msgResult = await msgResponse.json().catch(() => ({}));
+    if (!msgResponse.ok || !msgResult.ok) {
+      console.error("Telegram sendMessage error:", msgResult);
+      return res.status(502).json({ ok: false, error: msgResult.description || "Telegram gagal mengirim pesan." });
     }
 
-    if (file && typeof file.url === 'string' && /^https:\/\//i.test(file.url)) {
-      const caption = `📎 Lampiran: ${String(file.name || 'file').slice(0, 800)}\nUkuran: ${Math.round(Number(file.size || 0) / 1024)} KB`;
-      const fileResponse = await fetch(`${apiUrl}/sendDocument`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+    let documentSent = false;
+    if (file && typeof file.url === "string" && /^https:\/\/.+/i.test(file.url)) {
+      const caption = `Lampiran pengajuan fitur\nNama file: ${safe(file.name, 700)}\nUkuran: ${(Number(file.size || 0) / 1024 / 1024).toFixed(2)} MB`;
+      const docResponse = await fetch(`${api}/sendDocument`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ chat_id: chatId, document: file.url, caption })
       });
-      const fileResult = await fileResponse.json().catch(() => ({}));
-      if (!fileResponse.ok || !fileResult.ok) {
-        console.error('Telegram sendDocument failed:', fileResult.description || fileResponse.status);
-        return res.status(502).json({ error: `Pesan terkirim, tetapi lampiran gagal: ${fileResult.description || `HTTP ${fileResponse.status}`}` });
+      const docResult = await docResponse.json().catch(() => ({}));
+      if (!docResponse.ok || !docResult.ok) {
+        console.error("Telegram sendDocument error:", docResult);
+        // Pesan teks sudah terkirim; tautan file tetap tersedia dalam pesan lanjutan.
+        const linkResponse = await fetch(`${api}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: chatId, text: `Lampiran: ${safe(file.name, 200)}\nURL file: ${file.url}`, disable_web_page_preview: true })
+        });
+        const linkResult = await linkResponse.json().catch(() => ({}));
+        if (!linkResponse.ok || !linkResult.ok) {
+          return res.status(502).json({ ok: false, messageSent: true, error: docResult.description || linkResult.description || "Pesan terkirim tetapi lampiran gagal dikirim." });
+        }
+      } else {
+        documentSent = true;
       }
     }
-    return res.status(200).json({ ok: true, message: 'Telegram notification sent' });
+
+    return res.status(200).json({ ok: true, messageSent: true, documentSent });
   } catch (error) {
-    console.error('Telegram API request error:', error);
-    return res.status(502).json({ error: 'Server gagal menghubungi Telegram. Periksa Runtime Logs Vercel.' });
+    console.error("Telegram server error:", error);
+    return res.status(502).json({ ok: false, error: "Tidak dapat terhubung ke Telegram. Cek Runtime Logs Vercel." });
   }
 }

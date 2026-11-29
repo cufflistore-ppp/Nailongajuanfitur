@@ -120,6 +120,10 @@
     color:var(--muted);
     word-break:break-all;
   }
+  #fileUrlBox{display:none;margin:-8px 0 18px;padding:12px;border:1px solid rgba(142,232,255,.35);border-radius:14px;background:rgba(5,14,26,.42);font-size:12px;word-break:break-all}
+  #fileUrlBox.show{display:block}
+  #fileUrlBox a{display:block;color:#8ee8ff;margin-top:6px;text-decoration:underline}
+  #fileUrlBox button{margin-top:8px;padding:7px 11px;border:1px solid rgba(255,255,255,.25);border-radius:9px;background:rgba(255,255,255,.1);color:#fff;font-weight:700}
 
   button.submit{
     width:100%;
@@ -239,6 +243,11 @@ button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;b
       <span id="fileName">Belum ada file dipilih</span>
       <input type="file" id="file" />
     </div>
+    <div id="fileUrlBox" aria-live="polite">
+      <strong><i class="fa-solid fa-link"></i> URL file berhasil diunggah</strong>
+      <a id="fileUrl" href="#" target="_blank" rel="noopener">Lihat file</a>
+      <button type="button" id="copyFileUrl"><i class="fa-solid fa-copy"></i> Salin URL</button>
+    </div>
 
     <div class="progress" id="progress"><div class="progress-bar" id="progressBar"></div></div>
 
@@ -252,9 +261,8 @@ button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;b
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
   import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
   import { getDatabase, ref as dbRef, push, set, ServerValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-  import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
+  import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
 
-  // GANTI dengan konfigurasi Firebase project BARU milikmu.
   const firebaseConfig = {
     apiKey: "AIzaSyDV5GAZsYUwCD-u8MnwxWvTRnFx5FR06oM",
     authDomain: "ajukan-fitur.firebaseapp.com",
@@ -263,167 +271,135 @@ button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;b
     messagingSenderId: "754181866440",
     appId: "1:754181866440:web:56177a65dd63ddb18536fd",
     measurementId: "G-LDT9HKZ1KC",
-    // Ambil URL ini dari Firebase Console > Realtime Database > Data.
+    // WAJIB isi dengan URL persis dari Firebase Console > Realtime Database > Data.
     databaseURL: "ISI_DATABASE_URL_DARI_FIREBASE"
   };
-
-  // KONFIGURASI TELEGRAM V2.00.0
-  // Isi token bot BARU dari BotFather. Jangan gunakan token lama yang pernah dibagikan.
-  // Catatan: metode browser langsung membuat token terlihat di source website publik.
-  const TELEGRAM_BOT_TOKEN = "9024485649:AAF946dAgXhj1jW2WsU63RfUwcVES9sY6XA";
-  const TELEGRAM_CHAT_ID = "8775660112";
-
-  async function kirimTelegram({ nama, fitur, deskripsi, file }) {
-    if (!TELEGRAM_BOT_TOKEN || TELEGRAM_BOT_TOKEN === "9024485649:AAF946dAgXhj1jW2WsU63RfUwcVES9sY6XA") {
-      throw new Error("Token bot Telegram belum diisi di index.html.");
-    }
-
-    const base = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}`;
-    const pesan = [
-      "PENGAJUAN FITUR — NAILONG DIGITAL",
-      "Versi: V2.00.0",
-      "",
-      `Nama: ${nama}`,
-      `Fitur: ${fitur}`,
-      `Deskripsi: ${deskripsi}`,
-      `Waktu: ${new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}`
-    ].join("\n");
-
-    let response;
-    if (file) {
-      const data = new FormData();
-      data.append("chat_id", TELEGRAM_CHAT_ID);
-      data.append("document", file, file.name);
-      data.append("caption", pesan.slice(0, 1000));
-      response = await fetch(`${base}/sendDocument`, { method: "POST", body: data });
-    } else {
-      response = await fetch(`${base}/sendMessage`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text: pesan })
-      });
-    }
-
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok || !result.ok) {
-      throw new Error(result.description || `Telegram gagal (HTTP ${response.status}).`);
-    }
-    return result;
-  }
 
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
   const db = getDatabase(app);
   const storage = getStorage(app);
   const MAX_SIZE = 40 * 1024 * 1024;
-  const form = document.getElementById('formSaran');
-  const fileInput = document.getElementById('file');
-  const fileNameEl = document.getElementById('fileName');
-  const toast = document.getElementById('toast');
-  const btn = document.getElementById('submitBtn');
-  const progress = document.getElementById('progress');
-  const bar = document.getElementById('progressBar');
+  const form = document.getElementById("formSaran");
+  const fileInput = document.getElementById("file");
+  const fileNameEl = document.getElementById("fileName");
+  const fileUrlBox = document.getElementById("fileUrlBox");
+  const fileUrlEl = document.getElementById("fileUrl");
+  const copyFileUrlBtn = document.getElementById("copyFileUrl");
+  const toast = document.getElementById("toast");
+  const btn = document.getElementById("submitBtn");
+  const progress = document.getElementById("progress");
+  const bar = document.getElementById("progressBar");
+  let currentFileUrl = "";
 
-  function showToast(msg, isError=false) {
-    toast.innerHTML = '<i class="fa-solid ' + (isError ? 'fa-circle-xmark' : 'fa-circle-check') + '"></i> ' + msg;
-    toast.classList.toggle('error', !!isError);
-    toast.classList.add('show');
-    setTimeout(() => toast.classList.remove('show'), 3500);
+  function showToast(message, isError = false) {
+    toast.innerHTML = '<i class="fa-solid ' + (isError ? 'fa-circle-xmark' : 'fa-circle-check') + '"></i> ' + message;
+    toast.classList.toggle("error", !!isError);
+    toast.classList.add("show");
+    setTimeout(() => toast.classList.remove("show"), 5000);
   }
 
-  fileInput.addEventListener('change', () => {
-    const f = fileInput.files[0];
-    if (!f) { fileNameEl.textContent = 'Belum ada file dipilih'; return; }
-    const mb = (f.size / 1024 / 1024).toFixed(2);
-    fileNameEl.textContent = f.name + ' (' + mb + ' MB)' + (f.size > MAX_SIZE ? ' — DITOLAK, maks 40MB' : '');
-    fileNameEl.style.color = f.size > MAX_SIZE ? '#CC0000' : 'var(--muted)';
+  function showFileUrl(url) {
+    currentFileUrl = url;
+    fileUrlEl.href = url;
+    fileUrlEl.textContent = url;
+    fileUrlBox.classList.add("show");
+  }
+
+  copyFileUrlBtn.addEventListener("click", async () => {
+    if (!currentFileUrl) return;
+    try {
+      await navigator.clipboard.writeText(currentFileUrl);
+      showToast("URL file berhasil disalin.");
+    } catch {
+      showToast("Gagal menyalin otomatis. Tekan lama URL untuk menyalin.", true);
+    }
   });
 
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const nama = document.getElementById('nama').value.trim();
-    const fitur = document.getElementById('fitur').value.trim();
-    const deskripsi = document.getElementById('deskripsi').value.trim();
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files[0];
+    fileUrlBox.classList.remove("show");
+    currentFileUrl = "";
+    if (!file) {
+      fileNameEl.textContent = "Belum ada file dipilih";
+      return;
+    }
+    const mb = (file.size / 1024 / 1024).toFixed(2);
+    fileNameEl.textContent = file.name + " (" + mb + " MB)" + (file.size > MAX_SIZE ? " — DITOLAK, maks 40MB" : "");
+    fileNameEl.style.color = file.size > MAX_SIZE ? "#ff6b6b" : "var(--muted)";
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const nama = document.getElementById("nama").value.trim();
+    const fitur = document.getElementById("fitur").value.trim();
+    const deskripsi = document.getElementById("deskripsi").value.trim();
     const file = fileInput.files[0] || null;
 
-    if (file && file.size > MAX_SIZE) return showToast('File lebih dari 40MB, ditolak.', true);
-    if (!nama || !fitur || !deskripsi) return showToast('Lengkapi semua kolom wajib.', true);
+    if (firebaseConfig.databaseURL === "ISI_DATABASE_URL_DARI_FIREBASE") {
+      showToast("URL Realtime Database belum diatur di index.html.", true);
+      return;
+    }
+    if (!nama || !fitur || !deskripsi) return showToast("Lengkapi semua kolom wajib.", true);
+    if (file && file.size > MAX_SIZE) return showToast("File lebih dari 40MB, ditolak.", true);
 
     btn.disabled = true;
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengirim...';
-    progress.classList.add('show');
-    bar.style.width = '10%';
+    progress.classList.add("show");
+    bar.style.width = "8%";
 
-    let uploadedStoragePath = null;
     try {
-      // Anonymous Auth diperlukan agar pengunjung bisa mengirim tanpa membuat akun.
       if (!auth.currentUser) await signInAnonymously(auth);
-      let lampiran = null;
+      let fileInfo = null;
+      let downloadUrl = "";
 
       if (file) {
-        bar.style.width = '35%';
-        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100);
+        bar.style.width = "20%";
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100);
         const path = `attachments/${crypto.randomUUID()}/${safeName}`;
-        const fileRef = ref(storage, path);
-        await uploadBytes(fileRef, file, { contentType: file.type || 'application/octet-stream' });
-        uploadedStoragePath = path;
-        lampiran = {
-          name: file.name,
-          type: file.type || 'application/octet-stream',
-          size: file.size,
-          path
-        };
+        const fileRef = storageRef(storage, path);
+        await uploadBytes(fileRef, file, { contentType: file.type || "application/octet-stream" });
+        downloadUrl = await getDownloadURL(fileRef);
+        fileInfo = { name: file.name, type: file.type || "application/octet-stream", size: file.size, path, url: downloadUrl };
+        showFileUrl(downloadUrl);
       }
 
-      bar.style.width = '80%';
-      const newSuggestionRef = push(dbRef(db, 'suggestions'));
+      bar.style.width = "60%";
+      const suggestionRef = push(dbRef(db, "suggestions"));
       const suggestionData = {
-        nama,
-        fitur,
-        deskripsi,
-        status: 'pending',
+        nama, fitur, deskripsi, status: "pending",
         createdAt: ServerValue.TIMESTAMP
       };
-      // Realtime Database menghapus properti bernilai null.
-      if (lampiran) suggestionData.file = lampiran;
-      await set(newSuggestionRef, suggestionData);
+      if (fileInfo) suggestionData.file = fileInfo;
+      await set(suggestionRef, suggestionData);
 
-      // Notifikasi Telegram dikirim langsung dari browser seperti pola CUFFLI STORE.
-      // File dikirim langsung sebagai dokumen Telegram; Firebase tetap menyimpan lampiran.
-      let telegramSent = false;
-      let telegramError = "";
-      try {
-        await kirimTelegram({ nama, fitur, deskripsi, file });
-        telegramSent = true;
-      } catch (notifyError) {
-        console.error('Notifikasi Telegram gagal:', notifyError);
-        telegramError = notifyError?.message || 'Pengiriman Telegram gagal.';
+      bar.style.width = "78%";
+      const response = await fetch("/api/telegram", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nama, fitur, deskripsi,
+          createdAt: new Date().toISOString(),
+          file: fileInfo ? { name: fileInfo.name, size: fileInfo.size, url: downloadUrl } : null
+        })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.ok) {
+        throw new Error(result.error || result.description || `Telegram gagal (HTTP ${response.status}). Pengajuan sudah tersimpan di Firebase.`);
       }
 
-      bar.style.width = '100%';
+      bar.style.width = "100%";
       form.reset();
-      fileNameEl.textContent = 'Belum ada file dipilih';
-      fileNameEl.style.color = 'var(--muted)';
-      if (telegramSent) {
-        showToast('Pengajuan berhasil dikirim ke Firebase dan Telegram!');
-      } else {
-        showToast('Pengajuan tersimpan, tetapi Telegram gagal: ' + telegramError, true);
-      }
-    } catch (err) {
-      console.error(err);
-      if (uploadedStoragePath) {
-        try {
-          const { deleteObject } = await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js");
-          await deleteObject(ref(storage, uploadedStoragePath));
-        } catch (cleanupError) {
-          console.warn('File sementara gagal dibersihkan:', cleanupError);
-        }
-      }
-      showToast('Gagal menyimpan pengajuan. Periksa URL Realtime Database, Authentication, Storage, dan Rules.', true);
+      fileNameEl.textContent = "Belum ada file dipilih";
+      fileNameEl.style.color = "var(--muted)";
+      showToast(fileInfo ? "Pengajuan terkirim! File tersimpan dan URL ditampilkan." : "Pengajuan berhasil dikirim ke Firebase dan Telegram.");
+    } catch (error) {
+      console.error("Pengajuan gagal:", error);
+      showToast(error.message || "Pengajuan gagal. Periksa Firebase dan konfigurasi Telegram.", true);
     } finally {
       btn.disabled = false;
       btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Kirim Saran';
-      setTimeout(() => { progress.classList.remove('show'); bar.style.width = '0%'; }, 900);
+      setTimeout(() => { progress.classList.remove("show"); bar.style.width = "0%"; }, 1000);
     }
   });
 </script>
