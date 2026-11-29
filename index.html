@@ -260,7 +260,7 @@ button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;b
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
   import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-  import { getDatabase, ref as dbRef, push, set, ServerValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+  import { getDatabase, ref as dbRef, push, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
   import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
 
   const firebaseConfig = {
@@ -271,8 +271,7 @@ button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;b
     messagingSenderId: "754181866440",
     appId: "1:754181866440:web:56177a65dd63ddb18536fd",
     measurementId: "G-LDT9HKZ1KC",
-    // WAJIB isi dengan URL persis dari Firebase Console > Realtime Database > Data.
-    databaseURL: "ISI_DATABASE_URL_DARI_FIREBASE"
+    databaseURL: "https://ajukan-fitur-default-rtdb.asia-southeast1.firebasedatabase.app"
   };
 
   const app = initializeApp(firebaseConfig);
@@ -329,6 +328,19 @@ button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;b
     fileNameEl.style.color = file.size > MAX_SIZE ? "#ff6b6b" : "var(--muted)";
   });
 
+  // CONFIG TELEGRAM — isi langsung di HTML ini. Token akan terlihat oleh pengunjung website.
+  const TELEGRAM_TOKEN = "9024485649:AAF946dAgXhj1jW2WsU63RfUwcVES9sY6XA";
+  const TELEGRAM_CHAT_ID = "8775660112";
+
+  async function telegram(method, payload) {
+    const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_TOKEN}/${method}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.ok) throw new Error(result.description || `Telegram gagal (HTTP ${response.status})`);
+    return result;
+  }
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const nama = document.getElementById("nama").value.trim();
@@ -336,11 +348,8 @@ button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;b
     const deskripsi = document.getElementById("deskripsi").value.trim();
     const file = fileInput.files[0] || null;
 
-    if (firebaseConfig.databaseURL === "ISI_DATABASE_URL_DARI_FIREBASE") {
-      showToast("URL Realtime Database belum diatur di index.html.", true);
-      return;
-    }
-    if (!nama || !fitur || !deskripsi) return showToast("Lengkapi semua kolom wajib.", true);
+        if (!nama || !fitur || !deskripsi) return showToast("Lengkapi semua kolom wajib.", true);
+    if (nama.length > 80 || fitur.length > 120 || deskripsi.length > 5000) return showToast("Batas: nama 80, fitur 120, deskripsi 5000 karakter.", true);
     if (file && file.size > MAX_SIZE) return showToast("File lebih dari 40MB, ditolak.", true);
 
     btn.disabled = true;
@@ -368,24 +377,23 @@ button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;b
       const suggestionRef = push(dbRef(db, "suggestions"));
       const suggestionData = {
         nama, fitur, deskripsi, status: "pending",
-        createdAt: ServerValue.TIMESTAMP
+        createdAt: serverTimestamp()
       };
-      if (fileInfo) suggestionData.file = fileInfo;
+      if (fileInfo) suggestionData.file = { name: fileInfo.name, type: fileInfo.type, size: fileInfo.size, path: fileInfo.path };
       await set(suggestionRef, suggestionData);
 
       bar.style.width = "78%";
-      const response = await fetch("/api/telegram", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          nama, fitur, deskripsi,
-          createdAt: new Date().toISOString(),
-          file: fileInfo ? { name: fileInfo.name, size: fileInfo.size, url: downloadUrl } : null
-        })
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.ok) {
-        throw new Error(result.error || result.description || `Telegram gagal (HTTP ${response.status}). Pengajuan sudah tersimpan di Firebase.`);
+      const message = [
+        "PENGAJUAN FITUR — NAILONG DIGITAL", "", `Nama: ${nama}`,
+        `Fitur: ${fitur}`, `Deskripsi: ${deskripsi}`,
+        `Waktu: ${new Date().toLocaleString("id-ID")}`
+      ].join("\n");
+      await telegram("sendMessage", { chat_id: TELEGRAM_CHAT_ID, text: message, disable_web_page_preview: true });
+      if (fileInfo && downloadUrl) {
+        await telegram("sendDocument", {
+          chat_id: TELEGRAM_CHAT_ID, document: downloadUrl,
+          caption: `Lampiran pengajuan fitur\nNama file: ${fileInfo.name}\nUkuran: ${(fileInfo.size / 1024 / 1024).toFixed(2)} MB`
+        });
       }
 
       bar.style.width = "100%";
