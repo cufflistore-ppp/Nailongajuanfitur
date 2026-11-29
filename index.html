@@ -194,25 +194,23 @@
 </style>
 
 <style>
-:root{--bg:#08131f;--ink:#f4f8ff;--paper:rgba(255,255,255,.10);--accent:#8ee8ff;--accent2:#b6f2ff;--muted:#c2d0df}
+:root{--bg:#fff8e8;--ink:#33230a;--paper:#fff;--accent:#e6ad28;--accent2:#f4d783;--muted:#78684a}
 *{font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif}
-body{background:radial-gradient(ellipse at 15% 5%,rgba(77,169,255,.30),transparent 38%),radial-gradient(ellipse at 90% 85%,rgba(139,92,246,.25),transparent 36%),linear-gradient(135deg,#07111c,#101d31 55%,#0b1423);color:#f4f8ff}
-body:before{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(120deg,rgba(255,255,255,.045),transparent 45%);z-index:-1}
-.logo,.header p,.card,.upload-box,input[type=text],textarea,button.submit,.toast,.progress{border:1px solid rgba(255,255,255,.24);box-shadow:0 18px 50px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.18);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
-.logo{background:rgba(255,255,255,.13);color:#fff;border-radius:18px;letter-spacing:1.5px}
-.header p{background:rgba(255,255,255,.10);color:#eaf5ff;border-radius:16px}
-.card{background:rgba(255,255,255,.095);border-radius:28px}
-.card h2{color:#fff}.card .sub{color:#c5d4e4}
-input[type=text],textarea{background:rgba(5,14,26,.45);color:#fff;border-radius:14px}
-input::placeholder,textarea::placeholder{color:#a9bacd}
-input:focus,textarea:focus{background:rgba(255,255,255,.12);border-color:#8ee8ff;box-shadow:0 0 0 3px rgba(142,232,255,.13)}
-.upload-box{background:rgba(255,255,255,.055);border:1px dashed rgba(255,255,255,.38);border-radius:18px}
-.upload-box:hover{background:rgba(142,232,255,.12)}
-button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;border-radius:14px;border:0}
-.toast{background:rgba(36,190,145,.9);color:#fff;border-radius:16px}
-.toast.error{background:rgba(220,65,90,.92)}
-.progress{border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08)}
-.progress-bar{background:linear-gradient(90deg,#8ee8ff,#a7a4ff)}
+body{background:radial-gradient(ellipse at 12% 4%,rgba(255,213,105,.72),transparent 42%),radial-gradient(ellipse at 90% 88%,rgba(255,239,194,.85),transparent 38%),linear-gradient(135deg,#fff9e9,#f7d77f 52%,#fffdf5);color:#33230a}
+.logo,.header p,.card,.upload-box,input[type=text],textarea,button.submit,.toast,.progress{border:2px solid #6f4a0b;box-shadow:5px 5px 0 rgba(111,74,11,.22)}
+.logo{background:#e9b83d;color:#33230a;border-radius:18px}
+.header p{background:#fff;color:#5b4216;border-radius:16px}
+.card{background:rgba(255,255,255,.96);border-radius:26px}
+.card h2{color:#5b4216}.card .sub{color:#78684a}
+input[type=text],textarea{background:#fffaf0;color:#33230a;border-radius:14px}
+input::placeholder,textarea::placeholder{color:#a18b62}
+input:focus,textarea:focus{background:#fff;border-color:#d39a16;box-shadow:0 0 0 3px rgba(230,173,40,.2)}
+.upload-box{background:#fff9e9;border:2px dashed #a87917;border-radius:18px}
+.upload-box:hover{background:#ffedbd}
+button.submit{background:linear-gradient(135deg,#f5d47c,#e4aa24);color:#33230a;border-radius:14px}
+.toast{background:#f4d783;color:#33230a;border-radius:16px}.toast.error{background:#b93838;color:#fff}
+.progress{border:2px solid #a87917;background:#fff8e8}.progress-bar{background:linear-gradient(90deg,#f4d783,#d99b17)}
+#fileUrlBox{background:#fff8e8;border-color:#e3c77e;color:#5b4216}#fileUrlBox a{color:#94660b}#fileUrlBox button{color:#5b4216;border-color:#d7b65f;background:#fff}
 @media(max-width:480px){body{padding-top:24px}.card{padding:24px 18px}}
 </style>
 </head>
@@ -274,6 +272,22 @@ button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;b
     databaseURL: "https://ajukan-fitur-default-rtdb.asia-southeast1.firebasedatabase.app"
   };
 
+  // KONFIGURASI BOT TELEGRAM: isi langsung di HTML ini. Token dapat dilihat pengunjung website.
+  const TELEGRAM_TOKEN = "ISI_TOKEN_BOT_TELEGRAM_DI_SINI";
+  const TELEGRAM_CHAT_ID = "ISI_ID_CHAT_TELEGRAM_DI_SINI";
+
+  async function sendToTelegram(method, payload) {
+    const url = `https://api.telegram.org/bot${TELEGRAM_TOKEN}/${method}`;
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, ...payload })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.ok) throw new Error(result.description || `Telegram gagal (HTTP ${response.status})`);
+    return result;
+  }
+
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
   const db = getDatabase(app);
@@ -328,19 +342,6 @@ button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;b
     fileNameEl.style.color = file.size > MAX_SIZE ? "#ff6b6b" : "var(--muted)";
   });
 
-  // CONFIG TELEGRAM — isi langsung di HTML ini. Token akan terlihat oleh pengunjung website.
-  const TELEGRAM_TOKEN = "9024485649:AAF946dAgXhj1jW2WsU63RfUwcVES9sY6XA";
-  const TELEGRAM_CHAT_ID = "8775660112";
-
-  async function telegram(method, payload) {
-    const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_TOKEN}/${method}`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok || !result.ok) throw new Error(result.description || `Telegram gagal (HTTP ${response.status})`);
-    return result;
-  }
-
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const nama = document.getElementById("nama").value.trim();
@@ -383,16 +384,22 @@ button.submit{background:linear-gradient(135deg,#a7f0ff,#8caeff);color:#091321;b
       await set(suggestionRef, suggestionData);
 
       bar.style.width = "78%";
+      if (TELEGRAM_TOKEN.includes("ISI_TOKEN") || TELEGRAM_CHAT_ID.includes("ISI_ID")) {
+        throw new Error("Isi TELEGRAM_TOKEN dan TELEGRAM_CHAT_ID di bagian konfigurasi index.html.");
+      }
       const message = [
-        "PENGAJUAN FITUR — NAILONG DIGITAL", "", `Nama: ${nama}`,
-        `Fitur: ${fitur}`, `Deskripsi: ${deskripsi}`,
-        `Waktu: ${new Date().toLocaleString("id-ID")}`
+        "📩 PENGAJUAN FITUR NAILONG DIGITAL",
+        `Nama: ${nama}`,
+        `Fitur: ${fitur}`,
+        `Deskripsi: ${deskripsi}`,
+        `Waktu: ${new Date().toLocaleString("id-ID")}`,
+        fileInfo ? `Lampiran: ${fileInfo.name} (${(fileInfo.size/1024/1024).toFixed(2)} MB)` : "Lampiran: tidak ada"
       ].join("\n");
-      await telegram("sendMessage", { chat_id: TELEGRAM_CHAT_ID, text: message, disable_web_page_preview: true });
+      await sendToTelegram("sendMessage", { text: message, disable_web_page_preview: true });
       if (fileInfo && downloadUrl) {
-        await telegram("sendDocument", {
-          chat_id: TELEGRAM_CHAT_ID, document: downloadUrl,
-          caption: `Lampiran pengajuan fitur\nNama file: ${fileInfo.name}\nUkuran: ${(fileInfo.size / 1024 / 1024).toFixed(2)} MB`
+        await sendToTelegram("sendDocument", {
+          document: downloadUrl,
+          caption: `Lampiran pengajuan fitur: ${fileInfo.name}`
         });
       }
 
